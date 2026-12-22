@@ -1,0 +1,56 @@
+# Headless replication demo for DB-TSDF (ICRA 2026), CPU only.
+#
+# Layered on the upstream image, whose Dockerfile is used unchanged:
+#   docker build -t db_tsdf_ros2:humble .
+#   docker build -f docker/Dockerfile.demo -t db_tsdf_demo .
+#
+# Data (public, about 4.4 GB of archives, no registration), into <data>:
+#   docker run --rm -v <data>:/data db_tsdf_demo fetch_data.sh mai college
+#
+# Run (Table I on MaiCity 01, then Table II on Newer College quad):
+#   docker run --rm -v <data>:/data db_tsdf_demo
+#   docker run --rm -v <data>:/data db_tsdf_demo run_demo.sh college
+# <data> must be writable by uid 1000 (or build upstream with USER_UID=$(id -u)).
+#
+# Settings (-e NAME=value): RATE (bag rate for MaiCity, default 0.2),
+# FRAMES (first N Newer College scans, 0 = all), VARIANT (main = the default
+# branch db_tsdf_16 | paper32 = db_tsdf_32 | legacy),
+# SAVE_POINTS=1 (also export the surface voxels), OUT_DIR, and CONFIG for
+# parameter overrides, e.g. CONFIG="tdfGridSizeX_high:=140.0 occ_min_hits:=5".
+ARG BASE=db_tsdf_ros2:humble
+FROM ${BASE}
+
+# The authors' three code versions. "legacy" is the one the paper describes
+# (21x21x21 kernels, 40x40 bins, 32-bit masks, 8-byte voxels); the default
+# branch db_tsdf_16 ("main" below) has 16-bit masks, 4-byte voxels and smaller kernels.
+ARG MAIN_COMMIT=663c5a8
+ARG PAPER32_COMMIT=08af5ca
+ARG LEGACY_COMMIT=7062aa3
+# Evaluator used by the paper for Tables I and II (MIT licence).
+ARG SHINE_COMMIT=1f3b892e66b9c1327f719f5dd60c7b3b6f3d60ad
+
+USER root
+RUN pip3 install --no-cache-dir "numpy==1.26.4" "scipy==1.11.4" \
+        "open3d-cpu==0.18.0" "rosbags==0.10.4" \
+    && git clone https://github.com/PRBonn/SHINE_mapping.git /opt/shine_mapping \
+    && git -C /opt/shine_mapping checkout -q ${SHINE_COMMIT} \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends xz-utils libgl1 libgomp1 libceres-dev libann-dev \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /data && chown ros:ros /data
+
+COPY docker/demo/ /opt/demo/
+RUN chmod -R a+rX /opt/demo && chmod a+x /opt/demo/*.sh /opt/demo/*.py
+
+USER ros
+ENV MAKEFLAGS=-j3 PATH=/opt/demo:${PATH}
+RUN git -C src/db_tsdf checkout -q ${MAIN_COMMIT} \
+    && for v in "paper32 db_tsdf_32 ${PAPER32_COMMIT}" "legacy legacy ${LEGACY_COMMIT}"; do \
+        set -- $v; mkdir -p ~/ws_$1/src \
+        && git clone -q -b $2 https://github.com/robotics-upo/DB-TSDF.git ~/ws_$1/src/db_tsdf \
+        && git -C ~/ws_$1/src/db_tsdf checkout -q $3 || exit 1; done \
+    && for ws in ros2_ws ws_paper32 ws_legacy; do \
+        bash -c "source /opt/ros/humble/setup.bash && cd ~/$ws && colcon build --parallel-workers 3" \
+        || exit 1; done
+
+CMD ["run_demo.sh", "mai", "college"]
