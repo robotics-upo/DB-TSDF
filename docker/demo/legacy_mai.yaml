@@ -1,0 +1,18 @@
+# Parameters of launch/mapper_mai_city_launch.py (branch legacy), unchanged.
+db_tsdf_mapper:
+  ros__parameters:
+    in_cloud: /velodyne_points
+    in_tf: /gt/transform
+    use_tf: true
+    pc_downsampling: 1
+    min_range: 0.0
+    max_range: 100.0
+    base_frame_id: base_link
+    odom_frame_id: odom
+    tdfGridSizeX_low: -20.0
+    tdfGridSizeX_high: 100.0
+    tdfGridSizeY_low: -30.0
+    tdfGridSizeY_high: 30.0
+    tdfGridSizeZ_low: -3.5
+    tdfGridSizeZ_high: 3.5
+    tdf_grid_res: 0.05

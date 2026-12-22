@@ -1,0 +1,18 @@
+# Parameters of launch/mapper_college_launch.py (branch legacy), unchanged.
+db_tsdf_mapper:
+  ros__parameters:
+    in_cloud: /os_cloud_node/points
+    in_tf: /gt_icp/transform
+    use_tf: true
+    pc_downsampling: 1
+    min_range: 1.5
+    max_range: 200.0
+    base_frame_id: base_link
+    odom_frame_id: odom
+    tdfGridSizeX_low: -30.0
+    tdfGridSizeX_high: 40.0
+    tdfGridSizeY_low: -60.0
+    tdfGridSizeY_high: 20.0
+    tdfGridSizeZ_low: -3.0
+    tdfGridSizeZ_high: 25.0
+    tdf_grid_res: 0.05
